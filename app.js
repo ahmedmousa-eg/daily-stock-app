@@ -36,6 +36,24 @@
     '罗素2000指数': 'Russell 2000 (RUT)',
     '费城半导体指数': 'PHLX Semiconductor (SOX)'
   };
+  var UNIT_MAP = { '万美元': ' ×10k USD', '亿美元': ' ×100M USD', '万股': ' ×10k shares', '亿元': ' ×100M' };
+  function mapUnits(v) {
+    var s = String(v == null ? '' : v);
+    Object.keys(UNIT_MAP).forEach(function (k) {
+      if (s.indexOf(k) >= 0) s = s.split(k).join(UNIT_MAP[k]);
+    });
+    return s.trim();
+  }
+  var FIN_LABELS = {
+    'Report Date': 'تاريخ التقرير',
+    'Revenue': 'الإيرادات',
+    'Net Profit (Parent)': 'صافي الربح',
+    'Operating Cash Flow': 'التدفق النقدي التشغيلي',
+    'ROE': 'ROE',
+    'Revenue YoY': 'نمو الإيرادات YoY',
+    'Net Profit YoY': 'نمو صافي الربح YoY',
+    'Gross Margin': 'هامش الربح الإجمالي'
+  };
   function mapIndexLabel(t) {
     var k = String(t == null ? '' : t).trim();
     return INDEX_LABELS[k] || t;
@@ -373,6 +391,7 @@
       '<div class="row"><span class="tick">' + (s.emoji ? '<span class="emo">' + esc(s.emoji) + '</span>' : '') +
       '<span class="lat" style="font-size:19px">' + esc(s.ticker) + '</span></span>' + (pill(s.decision) || '<span class="pill" style="opacity:.7">بدون قرار</span>') + '</div>' +
       '<h1>' + esc(s.name) + '</h1>' +
+      (s.boards ? '<div class="sector">' + esc(s.boards) + '</div>' : '') +
       '<div class="price lat">' + esc(fmtNum(s.price) || '—') + '</div>' +
       '<div class="pmeta">' +
       (s.score ? '<span class="pi"><span class="k">النقاط</span><span class="v lat">' + esc(s.score) + '</span></span>' : '') +
@@ -458,6 +477,16 @@
       h += '</div>';
     }
 
+    if (s.volume || s.volumeRatio || s.turnoverRate || s.volumeNote) {
+      h += '<div class="card"><h2>بيانات التداول</h2><dl class="kv">';
+      if (s.volume) h += '<dt>الحجم</dt><dd class="lat" style="margin:0">' + esc(mapUnits(s.volume)) + '</dd>';
+      if (s.volumeRatio) h += '<dt>Volume Ratio</dt><dd class="lat" style="margin:0">' + esc(s.volumeRatio) + '</dd>';
+      if (s.turnoverRate) h += '<dt>Turnover Rate</dt><dd class="lat" style="margin:0">' + esc(s.turnoverRate) + '%</dd>';
+      h += '</dl>';
+      if (s.volumeNote) h += '<div class="note">' + esc(s.volumeNote) + '</div>';
+      h += '</div>';
+    }
+
     if (s.maAlignment || s.metrics || s.snapshot) {
       h += '<div class="card"><h2>المؤشرات الفنية</h2>';
       if (s.maAlignment) h += '<dl class="kv"><dt>ترتيب المتوسطات</dt><dd class="prose" style="margin:0">' + esc(s.maAlignment) + '</dd></dl>';
@@ -480,7 +509,17 @@
 
     if (s.financials || s.dividend) {
       h += '<div class="card"><h2>المالية</h2>';
-      if (s.financials) h += renderBlocks([s.financials]);
+      if (s.financials && s.financials.header && s.financials.rows[0]) {
+        var fh = s.financials.header, fr = s.financials.rows[0];
+        h += '<dl class="kv">';
+        for (var fi = 0; fi < fh.length; fi++) {
+          var flabel = FIN_LABELS[String(fh[fi]).trim()] || String(fh[fi]).trim();
+          var fval = fr[fi] == null ? '' : fr[fi];
+          if (!fval || fval === 'N/A') continue;
+          h += '<dt>' + esc(flabel) + '</dt><dd class="lat" style="margin:0">' + esc(mapUnits(fval)) + '</dd>';
+        }
+        h += '</dl>';
+      }
       if (s.dividend) { h += '<div class="note">توزيعات الأرباح</div>' + renderBlocks([s.dividend]); }
       h += '</div>';
     }
