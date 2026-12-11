@@ -54,6 +54,30 @@
     'Net Profit YoY': 'نمو صافي الربح YoY',
     'Gross Margin': 'هامش الربح الإجمالي'
   };
+  /* The report writes its own clock with no timezone. It is the runner's clock,
+     which is UTC, so it is labelled as such and shown in Cairo and New York too. */
+  function reportClocks(stamp) {
+    var m = /(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(String(stamp || ''));
+    if (!m) return null;
+    var utc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    var d = new Date(utc);
+    var hm = function (tz) {
+      try {
+        return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz }).format(d);
+      } catch (e) { return ''; }
+    };
+    return { utc: m[4] + ':' + m[5], cairo: hm('Africa/Cairo'), ny: hm('America/New_York') };
+  }
+  function priceBasis(rep) {
+    var st = String(rep.marketStatus || '');
+    if (/pre-market/i.test(st)) return 'إغلاق الجلسة السابقة (قبل الافتتاح)';
+    if (/post-market/i.test(st)) return 'إغلاق الجلسة';
+    return 'آخر سعر متاح';
+  }
+  function newsUnavailable(s) {
+    var hay = ((s.dataSources || '') + ' ' + (s.dataLimitations || []).join(' ') + ' ' + (s.news || '')).toLowerCase();
+    return /news[^.]{0,20}(missing|unavailable)/.test(hay) || !String(s.news || '').trim();
+  }
   function mapIndexLabel(t) {
     var k = String(t == null ? '' : t).trim();
     return INDEX_LABELS[k] || t;
@@ -138,6 +162,12 @@
     var m = /[-+]?\$?\d[\d,]*(?:\.\d+)?/.exec(String(s || ''));
     return m ? m[0] : '';
   }
+  function moneyShort(v) {
+    if (typeof v !== 'number') return '';
+    if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+    if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
+    return String(Math.round(v));
+  }
   function smallIfLong(v) {
     var n = String(v || '').length;
     return n > 14 ? ' xs' : (n > 9 ? ' sm' : '');
@@ -178,6 +208,17 @@
     if (!rep.date) rep.date = date;
     mem.set('r:' + date, rep);
     return rep;
+  }
+  async function getFundamentals(date) {
+    if (mem.has('f:' + date)) return mem.get('f:' + date);
+    try {
+      var res = await fetch(CFG.rawBase + '/' + CFG.owner + '/' + CFG.repo + '/' + CFG.branch +
+        '/reports/fundamentals_' + date + '.json', { cache: 'default' });
+      if (!res.ok) return null;
+      var data = await res.json();
+      mem.set('f:' + date, data);
+      return data;
+    } catch (e) { return null; }
   }
   async function getReview(date) {
     if (mem.has('v:' + date)) return mem.get('v:' + date);
@@ -316,6 +357,12 @@
     var older = dates.filter(function (d) { return d < rep.date; })[0] || null;
 
     var h = dateBar(rep.date, newer, older) + toolRow(rep.date) + countsRow(rep);
+    var clk = reportClocks(rep.generatedAt);
+    if (clk) {
+      h += '<div class="stamp">أُعدّ التقرير <b class="lat">' + esc(clk.utc) + '</b> UTC · ' +
+        '<b class="lat">' + esc(clk.cairo) + '</b> القاهرة · <b class="lat">' + esc(clk.ny) + '</b> نيويورك' +
+        '<br>الأرقام من ' + esc(priceBasis(rep)) + '</div>';
+    }
 
     h += '<a class="card" href="#/d/' + rep.date + '/review" style="display:flex;align-items:center;justify-content:space-between">' +
       '<span style="display:flex;align-items:center;gap:9px"><span style="font-size:17px">📉</span>' +
@@ -385,7 +432,13 @@
       return;
     }
 
-    var h = '<a class="back" href="#/d/' + date + '"><span class="arw">›</span> رجوع إلى ' + fmtShort(date) + '</a>';
+    var fund = null;
+    try { fund = await getFundamentals(date); } catch (e) {}
+    var fundRow = fund && fund.stocks ? fund.stocks.filter(function (x) {
+      return String(x.ticker).toUpperCase() === ticker;
+    })[0] : null;
+
+    var h = '<a class="back" href="#/d/' + date + '">' + '<span class="arw">›</span> رجوع إلى ' + fmtShort(date) + '</a>';
 
     h += '<div class="shead">' +
       '<div class="row"><span class="tick">' + (s.emoji ? '<span class="emo">' + esc(s.emoji) + '</span>' : '') +
@@ -393,6 +446,7 @@
       '<h1>' + esc(s.name) + '</h1>' +
       (s.boards ? '<div class="sector">' + esc(s.boards) + '</div>' : '') +
       '<div class="price lat">' + esc(fmtNum(s.price) || '—') + '</div>' +
+      '<div class="pbasis">' + esc(priceBasis(rep)) + '</div>' +
       '<div class="pmeta">' +
       (s.score ? '<span class="pi"><span class="k">النقاط</span><span class="v lat">' + esc(s.score) + '</span></span>' : '') +
       (s.trend ? '<span class="pi"><span class="k">الاتجاه</span><span class="v lat">' + esc(s.trend) + '</span></span>' : '') +
@@ -473,10 +527,26 @@
         h += '<div class="note">محفزات إيجابية</div><div class="prose"><ul>' +
           s.catalysts.map(function (i) { return '<li>' + inline(i) + '</li>'; }).join('') + '</ul></div>';
       }
-      if (s.news) h += '<dl class="kv"><dt>الأخبار</dt><dd class="prose" style="margin:0">' + inline(s.news) + '</dd></dl>';
+      if (s.news) {
+        h += newsUnavailable(s)
+          ? '<dl class="kv"><dt>الأخبار</dt><dd style="margin:0">المصدر لم يُرجع أخباراً لهذا السهم، فالغياب هنا غياب بيانات لا نتيجة بحث.</dd></dl>'
+          : '<dl class="kv"><dt>الأخبار</dt><dd class="prose" style="margin:0">' + inline(s.news) + '</dd></dl>';
+      }
       h += '</div>';
     }
 
+    /* market cap: only when a source produced it */
+    h += '<div class="card"><h2>القيمة السوقية</h2>';
+    if (fundRow && typeof fundRow.market_cap === 'number') {
+      h += '<dl class="kv"><dt>Market cap</dt><dd class="lat" style="margin:0">' + esc(moneyShort(fundRow.market_cap)) + '</dd>';
+      if (fundRow.market_cap_source) h += '<dt>المصدر</dt><dd style="margin:0;font-size:12px;color:var(--mut)">' + esc(fundRow.market_cap_source) + '</dd>';
+      h += '</dl>';
+    } else {
+      h += '<div class="note">غير متاح: التقرير لا يحمل القيمة السوقية، ولم يُكتب ملف البيانات المالية لهذا اليوم بعد. لا تُقدَّر.</div>';
+    }
+    h += '</div>';
+
+    /* trading data */
     if (s.volume || s.volumeRatio || s.turnoverRate || s.volumeNote) {
       h += '<div class="card"><h2>بيانات التداول</h2><dl class="kv">';
       if (s.volume) h += '<dt>الحجم</dt><dd class="lat" style="margin:0">' + esc(mapUnits(s.volume)) + '</dd>';
