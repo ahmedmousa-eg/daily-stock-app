@@ -169,6 +169,7 @@
       emoji: emoji, name: name, ticker: ticker, heading: heading,
       decision: '', trend: '', score: '', oneLine: '', timeSensitivity: '',
       price: '', support: '', resistance: '', ma5: '', ma10: '', ma20: '', bias: '',
+      volume: '', volumeRatio: '', turnoverRate: '', volumeNote: '',
       maAlignment: '', trendStrength: '', bullAlignment: '',
       sentiment: '', earnings: '', news: '', risks: [], catalysts: [],
       levels: {}, positionSize: '', entryPlan: '', riskControl: '', checklist: [],
@@ -238,7 +239,18 @@
       }
       dv.forEach(function (b) {
         if (b.type !== 'p') return;
+        if (/^\*[^*]/.test(b.text.trim()) && /volume/i.test(b.text)) stock.volumeNote = b.text.replace(/^\*|\*$/g, '').trim();
         var t = b.text.trim();
+        if (/^\*\*Volume\*\*/i.test(t)) {
+          var vrest = t.replace(/^\*\*Volume\*\*\s*:\s*/i, '').split('💡')[0];
+          var vparts = vrest.split(/\s*\|\s*/);
+          vparts.forEach(function (v) {
+            var vr = /Volume Ratio\s*([^|]*)/i.exec(v);
+            if (vr) stock.volumeRatio = vr[1].trim();
+            var tr = /Turnover Rate\s*([^|]*)/i.exec(v);
+            if (tr) stock.turnoverRate = tr[1].replace(/%\s*$/, '').trim();
+          });
+        }
         if (/\*\*MA Alignment\*\*/i.test(t)) {
           var m = /^\*\*MA Alignment\*\*\s*:\s*(.*)$/i.exec(t);
           var rest = m ? m[1] : t;
@@ -324,11 +336,15 @@
           var ci = st.header.findIndex(function (h) { return /^close$/i.test(stripEmoji(h)); });
           if (ci >= 0) stock.price = st.rows[0][ci];
         }
+        var vi = st.header.findIndex(function (h) { return /^volume$/i.test(stripEmoji(h)); });
+        if (vi >= 0) stock.volume = st.rows[0][vi] || '';
       }
     }
     if (byKey.financials) stock.financials = findTable(byKey.financials.blocks, null);
     if (byKey.dividend) stock.dividend = findTable(byKey.dividend.blocks, null);
-    if (byKey.boards) stock.boards = byKey.boards.blocks.map(textOf).filter(Boolean).join(' ');
+    if (byKey.boards) {
+      stock.boards = byKey.boards.blocks.map(textOf).filter(Boolean).join(' ').split('📋')[0].split('Data Sources')[0].replace(/[\s*]+$/, '').trim();
+    }
     /* Fallbacks: a renamed, reordered or missing section must not lose the decision,
        the one-line call or the price. */
     if (!stock.decision || !stock.oneLine || !stock.price || !stock.support) {
