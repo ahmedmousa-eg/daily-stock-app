@@ -344,11 +344,133 @@
       '</a>';
   }
 
+  /* ---------- his gate (new format) ---------- */
+  var GATE_REASON = {
+    price: 'خارج نطاق السعر $1–5',
+    move: 'تحرك أكثر من 50% في الجلسة',
+    rvol: 'RVOL خارج النطاق 3–20',
+    liquidity: 'سيولة أقل من الحد',
+    not_up: 'ليس صاعداً اليوم',
+    float: 'الفلوت خارج 1–20 مليون'
+  };
+  var GATE_BADGE = { 'suitable': 'مناسب', 'not suitable': 'غير مناسب' };
+
+  async function getGate(date) {
+    if (mem.has('g:' + date)) return mem.get('g:' + date);
+    try {
+      var res = await fetch(CFG.rawBase + '/' + CFG.owner + '/' + CFG.repo + '/' + CFG.branch +
+        '/reports/his_gate_' + date + '.json', { cache: 'default' });
+      if (!res.ok) return null;
+      var data = await res.json();
+      mem.set('g:' + date, data);
+      return data;
+    } catch (e) { return null; }
+  }
+
+  function gateClocks(utc) {
+    if (!utc) return null;
+    var d = new Date(String(utc).replace(' ', 'T') + 'Z');
+    if (isNaN(d.getTime())) return null;
+    var hm = function (tz) {
+      try {
+        return d.toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false });
+      } catch (e) { return null; }
+    };
+    return { utc: hm('UTC'), cairo: hm('Africa/Cairo'), ny: hm('America/New_York') };
+  }
+
+  function gateRow(r, showReason) {
+    var price = r.close == null ? '' : String(r.close);
+    var chg = r.chg1_pct == null ? '' : (r.chg1_pct > 0 ? '+' : '') + r.chg1_pct + '%';
+    var chgCls = r.chg1_pct == null ? '' : (r.chg1_pct > 0 ? 'up' : 'down');
+    return '<div class="grow">' +
+      '<div class="gtop"><span class="lat tk">' + esc(r.ticker) + '</span>' +
+      '<span class="lat gnum">$' + esc(price) + '</span>' +
+      (chg ? '<span class="lat gnum ' + chgCls + '">' + esc(chg) + '</span>' : '') +
+      (r.relvol ? '<span class="lat gnum dim">RVOL ' + esc(r.relvol) + '</span>' : '') +
+      '</div>' +
+      (showReason ? '<div class="gwhy">' + esc(GATE_REASON[r.reason_code] || r.reason || '') + '</div>' : '') +
+      '</div>';
+  }
+
+  function gateSection(title, note, rowsHtml, emptyText) {
+    return '<div class="sectitle">' + esc(title) + '</div>' +
+      (note ? '<p class="note">' + esc(note) + '</p>' : '') +
+      (rowsHtml ? '<div class="glist">' + rowsHtml + '</div>'
+        : '<div class="gempty">' + esc(emptyText) + '</div>');
+  }
+
+  function renderGate(date, gate, dates, rep) {
+    setTitle(fmtShort(date));
+    var newer = dates.filter(function (d) { return d > date; }).pop() || null;
+    var older = dates.filter(function (d) { return d < date; })[0] || null;
+    var band = gate.band || [1, 5];
+    var m = gate.matches || [], un = gate.unverified || [], so = gate.study_only || [], rj = gate.rejected || [];
+
+    var h = dateBar(date, newer, older);
+    var clk = gateClocks(gate.generated_at_utc);
+    if (clk) {
+      h += '<div class="stamp">أُعدّ الفحص <b class="lat">' + esc(clk.utc) + '</b> UTC · ' +
+        '<b class="lat">' + esc(clk.cairo) + '</b> القاهرة · <b class="lat">' + esc(clk.ny) + '</b> نيويورك' +
+        '<br>الأرقام من إغلاق الجلسة السابقة (قبل الافتتاح)</div>';
+    }
+    h += '<div class="band">النطاق السعري <b class="lat">$' + esc(band[0].toFixed(2)) + ' – $' + esc(band[1].toFixed(2)) +
+      '</b> · الأسهم التي دخلت الفحص <b class="lat">' + esc(gate.screened) + '</b></div>';
+
+    if (m.length) {
+      h += '<div class="sectitle">المطابقات الكاملة</div>';
+      h += '<div class="glist">' + m.map(function (r) {
+        return gateRow(r, false) +
+          (r.suitability ? '<div class="gwhy">' + esc(GATE_BADGE[r.suitability] || r.suitability) + '</div>' : '');
+      }).join('') + '</div>';
+    } else {
+      h += '<div class="gempty big"><div class="geicon">🔍</div>' +
+        '<div class="getitle">لا يوجد سهم يطابق شروطك اليوم</div>' +
+        '<div class="getext">هذا ليس خطأ في الصفحة. الفلتر لم يجد اسماً يجتاز كل الشروط في هذه الجلسة، ' +
+        'ولن يُعرض أي اسم بديل مكانه. الأسماء التي فشلت في شرط واحد على الأقل في القائمة أدناه.</div></div>';
+    }
+
+    if (un.length) {
+      h += gateSection('فحص غير مكتمل: الفلوت غير متاح',
+        'اجتازت السعر والحجم والاتجاه، لكن مصدر البيانات لم يُرجع الفلوت. لا تُعدّ مطابقة.',
+        un.map(function (r) { return gateRow(r, false); }).join(''), '');
+    }
+    if (so.length) {
+      h += gateSection('دراسة فقط: تحرك أكثر من 50%',
+        'لا تُعدّ مرشحة أبداً، تُعرض للدراسة فقط.',
+        so.map(function (r) { return gateRow(r, false); }).join(''), '');
+    }
+    h += gateSection('المستبعدون، ولماذا',
+      'كل اسم دخل الفحص وفشل في شرط، مع سبب واحد واضح.',
+      rj.slice(0, 40).map(function (r) { return gateRow(r, true); }).join(''),
+      'لا يوجد اسم مستبعد.');
+
+    if (gate.cannot_evaluate && gate.cannot_evaluate.length) {
+      h += '<div class="sectitle">ما لا يستطيع هذا الفلتر تقييمه</div>' +
+        '<div class="glist">' + gate.cannot_evaluate.map(function (c) {
+          return '<div class="gwhy">· ' + esc(c) + '</div>';
+        }).join('') + '</div>';
+    }
+
+    if (rep) {
+      h += '<a class="card" href="#/d/' + date + '/legacy" style="display:flex;align-items:center;justify-content:space-between">' +
+        '<span><span style="font-weight:700">التقرير القديم (الطريقة السابقة)</span><br>' +
+        '<span class="note" style="margin:0">للمقارنة فقط، ليس مطابقة لقواعدك</span></span>' +
+        '<span class="chev arw">‹</span></a>';
+    }
+    h += '<div class="foot">الفلتر لا يوصي بالشراء ولا يعد إشارة دخول · الدخول يدوي بقرارك</div>';
+    app.innerHTML = h;
+    wireJump();
+  }
+
   /* ---------- views ---------- */
-  async function viewDay(date) {
+  async function viewDay(date, forceLegacy) {
     app.innerHTML = skeleton(4);
-    var res = await Promise.allSettled([getReport(date), listDates()]);
+    var res = await Promise.allSettled([getReport(date), listDates(), getGate(date)]);
     var dates = res[1].status === 'fulfilled' ? res[1].value : [];
+    var gate = res[2] && res[2].status === 'fulfilled' ? res[2].value : null;
+    var legacyRep = res[0].status === 'fulfilled' ? res[0].value : null;
+    if (gate && !forceLegacy) return renderGate(date, gate, dates, legacyRep);
     if (res[0].status === 'rejected') return reportError(res[0].reason, date, dates);
     var rep = res[0].value;
     setTitle(fmtShort(rep.date));
@@ -718,6 +840,7 @@
     if (parts[0] === 'd' && /^\d{8}$/.test(parts[1] || '')) {
       if (parts[2] === 's' && parts[3]) return viewStock(parts[1], decodeURIComponent(parts[3]).toUpperCase());
       if (parts[2] === 'review') return viewReview(parts[1]);
+      if (parts[2] === 'legacy') return viewDay(parts[1], true);
       return viewDay(parts[1]);
     }
     location.replace('#/');
