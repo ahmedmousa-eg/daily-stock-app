@@ -493,7 +493,12 @@
     var newer = dates.filter(function (d) { return d > rep.date; }).pop() || null;
     var older = dates.filter(function (d) { return d < rep.date; })[0] || null;
 
-    var h = dateBar(rep.date, newer, older) + toolRow(rep.date) + countsRow(rep);
+    var h = dateBar(rep.date, newer, older);
+    if (forceLegacy && gate) {
+      h += '<div class="gempty" style="margin-bottom:12px">الطريقة القديمة: الأرقام في هذه الصفحة من الطريقة السابقة، ' +
+        'ولن تطابق صفحة الفلتر، وقد تختلف أسعارها لنفس السهم.</div>';
+    }
+    h += toolRow(rep.date) + countsRow(rep);
     var clk = reportClocks(rep.generatedAt);
     if (clk) {
       h += '<div class="stamp">أُعدّ التقرير <b class="lat">' + esc(clk.utc) + '</b> UTC · ' +
