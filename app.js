@@ -355,16 +355,16 @@
   };
   var GATE_BADGE = { 'suitable': 'مناسب', 'not suitable': 'غير مناسب' };
   var GATE_CANNOT = {
-    'a real catalyst (needs news or event classification, not price data)':
-      'المحفّز الحقيقي: يحتاج تصنيف أخبار وأحداث، وليس بيانات أسعار',
-    'dilution or secondary offering risk (needs filings and share-count growth)':
-      'خطر التخفيف أو الطرح الثانوي: يحتاج إفصاحات ونمو عدد الأسهم',
-    'repeated scanner alerts (needs several intraday runs, not one daily snapshot)':
-      'تكرار ظهور السهم في الفحص: يحتاج عدة تشغيلات داخل اليوم، لا لقطة يومية واحدة',
-    'short interest / zero-to-borrow (borrow availability is broker-side)':
-      'المكشوف والاقتراض: توفر الاقتراض عند الوسيط',
-    'entry confirmations: VWAP, 9 EMA, Level 2, Time & Sales, spread, 5s pullback':
-      'تأكيدات الدخول: VWAP و9 EMA والمستوى الثاني وTime & Sales والسبريد والارتداد 5 ثوان'
+    'a real catalyst (needs news or event classification, not price data)': {
+      ar: 'المحفّز الحقيقي: يحتاج تصنيف أخبار وأحداث، وليس بيانات أسعار', lat: '' },
+    'dilution or secondary offering risk (needs filings and share-count growth)': {
+      ar: 'خطر التخفيف أو الطرح الثانوي: يحتاج إفصاحات ونمو عدد الأسهم', lat: '' },
+    'repeated scanner alerts (needs several intraday runs, not one daily snapshot)': {
+      ar: 'تكرار ظهور السهم: يحتاج عدة تشغيلات داخل اليوم، لا لقطة يومية واحدة', lat: '' },
+    'short interest / zero-to-borrow (borrow availability is broker-side)': {
+      ar: 'المكشوف وتوفر الاقتراض: بياناته عند الوسيط', lat: '' },
+    'entry confirmations: VWAP, 9 EMA, Level 2, Time & Sales, spread, 5s pullback': {
+      ar: 'تأكيدات الدخول: تُقرأ يدوياً وقت التداول', lat: 'VWAP · 9 EMA · Level 2 · Time & Sales · spread · 5s pullback' }
   };
 
   async function getGate(date) {
@@ -460,7 +460,10 @@
     if (gate.cannot_evaluate && gate.cannot_evaluate.length) {
       h += '<div class="sectitle">ما لا يستطيع هذا الفلتر تقييمه</div>' +
         '<div class="glist">' + gate.cannot_evaluate.map(function (c) {
-          return '<div class="gwhy">· ' + esc(GATE_CANNOT[c] || c) + '</div>';
+          var m = GATE_CANNOT[c];
+          if (!m) return '<div class="gwhy">· ' + esc(c) + '</div>';
+          return '<div class="grow"><div class="gwhy" style="margin-top:0">· ' + esc(m.ar) + '</div>' +
+            (m.lat ? '<div class="gnum dim" style="margin-top:3px">' + esc(m.lat) + '</div>' : '') + '</div>';
         }).join('') + '</div>';
     }
 
