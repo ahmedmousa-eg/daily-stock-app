@@ -353,7 +353,8 @@
     not_up: 'ليس صاعداً اليوم',
     float: 'الفلوت خارج 1–20 مليون'
   };
-  var GATE_BADGE = { 'suitable': 'مناسب', 'not suitable': 'غير مناسب' };
+  var GATE_BADGE = { 'suitable': 'مطابق للفلتر اليومي', 'not suitable': 'غير مطابق للفلتر اليومي' };
+  var GATE_NOTE = 'للمتابعة فقط - المحفز والتخفيف والتأكيدات مش مفحوصة';
   var GATE_CANNOT = {
     'a real catalyst (needs news or event classification, not price data)': {
       ar: 'المحفّز الحقيقي: يحتاج تصنيف أخبار وأحداث، وليس بيانات أسعار', lat: '' },
@@ -430,10 +431,11 @@
       '</b> · الأسهم التي دخلت الفحص <b class="lat">' + esc(gate.screened) + '</b></div>';
 
     if (m.length) {
-      h += '<div class="sectitle">المطابقات الكاملة</div>';
+      h += '<div class="sectitle">مطابقات الفلتر</div>';
       h += '<div class="glist">' + m.map(function (r) {
         return gateRow(r, false) +
-          (r.suitability ? '<div class="gwhy">' + esc(GATE_BADGE[r.suitability] || r.suitability) + '</div>' : '');
+          (r.suitability ? '<div class="gwhy">' + esc(r.screen_label || GATE_BADGE[r.suitability] || r.suitability) + '</div>' +
+            '<div class="gwhy" style="opacity:.75">' + esc(r.screen_note || GATE_NOTE) + '</div>' : '');
       }).join('') + '</div>';
     } else {
       h += '<div class="gempty big"><div class="geicon">🔍</div>' +
