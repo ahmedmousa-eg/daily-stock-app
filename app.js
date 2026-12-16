@@ -430,6 +430,17 @@
     h += '<div class="band">النطاق السعري <b class="lat">$' + esc(band[0].toFixed(2)) + ' – $' + esc(band[1].toFixed(2)) +
       '</b> · الأسهم التي دخلت الفحص <b class="lat">' + esc(gate.screened) + '</b></div>';
 
+    if (gate.session) {
+      var srcName = gate.session_source === 'cnbc' ? 'CNBC (احتياطي)' : 'ياهو';
+      h += '<div class="band">جلسة الأرقام <b class="lat">' + esc(fmtShort(gate.session)) +
+        '</b> · المصدر <b>' + esc(srcName) + '</b></div>';
+      if (gate.session_stale) {
+        h += '<div class="gempty" style="margin-bottom:12px">تحذير: الأرقام من جلسة <b class="lat">' +
+          esc(fmtShort(gate.session)) + '</b>، وليست جلسة اليوم، لأن المصدر لم يُرجع إغلاق جلسة <b class="lat">' +
+          esc(fmtShort(gate.feed_newest || '')) + '</b>.</div>';
+      }
+    }
+
     if (m.length) {
       h += '<div class="sectitle">مطابقات الفلتر</div>';
       h += '<div class="glist">' + m.map(function (r) {
