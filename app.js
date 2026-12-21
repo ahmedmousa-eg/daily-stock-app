@@ -447,7 +447,9 @@
     if (gate.session) {
       var srcName = gate.session_source === 'cnbc' ? 'CNBC (احتياطي)' : 'ياهو';
       h += '<div class="band">جلسة الأرقام <b class="lat">' + esc(fmtShort(gate.session)) +
-        '</b> · المصدر <b>' + esc(srcName) + '</b></div>';
+        '</b> · المصدر <b>' + esc(srcName) + '</b>' +
+        (gate.session_label && String(gate.session_label).indexOf('early close') === 0
+          ? ' · <b>إغلاق مبكر 13:00 بتوقيت نيويورك</b>' : '') + '</div>';
       if (gate.session_stale) {
         h += '<div class="gempty" style="margin-bottom:12px">تحذير: الأرقام من جلسة <b class="lat">' +
           esc(fmtShort(gate.session)) + '</b>، وليست جلسة اليوم، لأن المصدر لم يُرجع إغلاق جلسة <b class="lat">' +
