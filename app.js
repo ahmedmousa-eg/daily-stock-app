@@ -421,6 +421,20 @@
     var m = gate.matches || [], un = gate.unverified || [], so = gate.study_only || [], rj = gate.rejected || [];
 
     var h = dateBar(date, newer, older);
+
+    if (gate.market_closed) {
+      var lastSess = gate.session ? fmtShort(gate.session) : '';
+      h += stateBox('', 'السوق مغلق اليوم',
+        'لا يوجد تقرير جديد اليوم' +
+        (gate.market_closed.name ? ' (' + esc(gate.market_closed.name) + ')' : '') +
+        (lastSess ? '. آخر جلسة كانت <b class="lat">' + esc(lastSess) + '</b>' +
+          (gate.session_label ? ' — ' + esc(gate.session_label) : '') : '') + '.',
+        older ? '<a class="btn" href="#/d/' + older + '">تقرير آخر جلسة</a>' : '');
+      app.innerHTML = h;
+      wireJump();
+      return;
+    }
+
     var clk = gateClocks(gate.generated_at_utc);
     if (clk) {
       h += '<div class="stamp">أُعدّ الفحص <b class="lat">' + esc(clk.utc) + '</b> UTC · ' +
