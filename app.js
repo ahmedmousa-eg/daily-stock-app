@@ -457,6 +457,12 @@
       }
     }
 
+    /* سجل الفلتر: قياس الفلتر عبر كل الجلسات المسجلة، لا أرباحه. السطر يأتي
+       جاهزاً من journal.py كي لا تختلف الأرقام بين الصفحة والتقرير. */
+    if (gate.journal_line_ar) {
+      h += '<div class="band">' + esc(gate.journal_line_ar) + '</div>';
+    }
+
     if (m.length) {
       h += '<div class="sectitle">مطابقات الفلتر</div>';
       h += '<div class="glist">' + m.map(function (r) {
