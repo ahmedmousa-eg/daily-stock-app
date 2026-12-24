@@ -428,7 +428,9 @@
         'لا يوجد تقرير جديد اليوم' +
         (gate.market_closed.name ? ' (' + esc(gate.market_closed.name) + ')' : '') +
         (lastSess ? '. آخر جلسة كانت <b class="lat">' + esc(lastSess) + '</b>' +
-          (gate.session_label ? ' — ' + esc(gate.session_label) : '') : '') + '.',
+          (gate.session_label && String(gate.session_label).indexOf('early close') === 0
+            ? ' — <b>إغلاق مبكر 13:00 بتوقيت نيويورك</b>'
+            : (gate.session_label ? ' — ' + esc(gate.session_label) : '')) : '') + '.',
         older ? '<a class="btn" href="#/d/' + older + '">تقرير آخر جلسة</a>' : '');
       app.innerHTML = h;
       wireJump();
