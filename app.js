@@ -452,6 +452,11 @@
         '</b> · المصدر <b>' + esc(srcName) + '</b>' +
         (gate.session_label && String(gate.session_label).indexOf('early close') === 0
           ? ' · <b>إغلاق مبكر 13:00 بتوقيت نيويورك</b>' : '') + '</div>';
+      /* نصف يوم: الحجم وRVOL أقل من المعتاد، فعدد أقل يجتاز الشرطين. الجملة
+         تأتي من السجل نفسه، وتظهر فقط عندما تكون جلسة الأرقام إغلاقاً مبكراً. */
+      if (gate.early_close_note_ar) {
+        h += '<div class="band">' + esc(gate.early_close_note_ar) + '</div>';
+      }
       if (gate.session_stale) {
         h += '<div class="gempty" style="margin-bottom:12px">تحذير: الأرقام من جلسة <b class="lat">' +
           esc(fmtShort(gate.session)) + '</b>، وليست جلسة اليوم، لأن المصدر لم يُرجع إغلاق جلسة <b class="lat">' +
